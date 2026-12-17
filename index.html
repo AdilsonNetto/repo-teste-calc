@@ -404,10 +404,10 @@ document.addEventListener('pointerdown',function(e){
 });
 
 /* ---------- NOTIFICAÇÃO + MANTER VIVO EM 2º PLANO ---------- */
-function notify(titulo,corpo){
+function notify(titulo,corpo,tagUnica){
   try{if(localStorage.getItem('ponto_opt_notif')==='0')return;
     if(!('Notification' in window)||Notification.permission!=='granted')return;
-    var opts={body:corpo,icon:'icons/logo-teste.svg',badge:'icons/logo-teste.svg',tag:'ponto-almoco',renotify:true,requireInteraction:true,vibrate:[600,200,600,200,1000],silent:false};
+    var opts={body:corpo,icon:'icons/logo-teste.svg',badge:'icons/logo-teste.svg',tag:tagUnica||'ponto-almoco',renotify:true,requireInteraction:true,vibrate:[600,200,600,200,1000],silent:false};
     if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification(titulo,opts)}).catch(function(){try{new Notification(titulo,opts)}catch(e){}})}
     else{try{new Notification(titulo,opts)}catch(e){}}
   }catch(e){}
@@ -461,7 +461,7 @@ function ring(){
   }catch(e){S.done()}
   vib([800,200,800,200,800]);
   var vn=0;clearInterval(ringT);
-  ringT=setInterval(function(){if(!ringing||++vn>14){clearInterval(ringT);return}vib([800,200,800,200,800])},3000);
+  ringT=setInterval(function(){if(!ringing||++vn>14){clearInterval(ringT);return}vib([800,200,800,200,800]);notify('⏰ Hora de bater o ponto!','Seu almoço de 1h24 acabou!','ponto-alarme-'+Date.now())},3000);
   setTimeout(function(){if(ringing)stopRing()},60000);
 }
 document.addEventListener('pointerdown',stopRing);
