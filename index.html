@@ -426,7 +426,7 @@ function alarmWav(){
     v.setInt16(44+i*2,Math.round(val*32767),true)}
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
-var alarmUrl=null,ringing=false;
+var alarmUrl=null,ringing=false,ringAt=0;
 function keepAlive(on){
   try{
     if(on){
@@ -440,9 +440,9 @@ function keepAlive(on){
 /* ---------- APITO AUTOMÁTICO ---------- */
 try{localStorage.removeItem(LKEY)}catch(e){}
 var ringT=null;
-function stopRing(){clearInterval(ringT);ringT=null;if(ringing){ringing=false;if(keepAudio){keepAudio.pause();keepAudio.volume=0.01;keepAudio.src=silentWav()}}}
+function stopRing(){clearInterval(ringT);ringT=null;if(ringing&&Date.now()-ringAt>2000){ringing=false;if(keepAudio){keepAudio.pause();keepAudio.volume=0.01;keepAudio.src=silentWav()}}}
 function ring(){
-  ringing=true;
+  ringing=true;ringAt=Date.now();ac();S.done();
   try{
     if(!alarmUrl)alarmUrl=alarmWav();
     if(!keepAudio){keepAudio=new Audio();keepAudio.loop=true}
