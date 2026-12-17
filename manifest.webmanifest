@@ -1,6 +1,6 @@
 {
-  "name": "Calculadora de Ponto",
-  "short_name": "Ponto",
+  "name": "Ponto (TESTE)",
+  "short_name": "Ponto Teste",
   "description": "Registra a saída para o almoço e mostra o horário de retorno (+1h24), com alerta. Funciona offline.",
   "lang": "pt-BR",
   "start_url": ".",
@@ -11,7 +11,7 @@
   "theme_color": "#0E4429",
   "icons": [
     {
-      "src": "icons/logo4.svg",
+      "src": "icons/logo-teste.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
