@@ -276,7 +276,7 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');c
 function add(ts){
   var id=Date.now()+'-'+Math.random().toString(36).slice(2,6);
   recs.push({id:id,ts:ts});newId=id;save();list();tick();
-  askNotify();keepAlive(true);S.ok();vib([40,40,80]);toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
+  askNotify();keepAlive(true);setTimeout(function(){notify('Almoço em andamento','Retorno às '+retTxt(ts)+' — alarme ativo, pode desligar a tela')},800);S.ok();vib([40,40,80]);toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
 }
 $('agora').onclick=function(){var d=new Date();d.setSeconds(0,0);add(d.getTime())};
 
@@ -341,7 +341,7 @@ function tick(){
     if(left<=0){
       H.classList.add('done');$('count').textContent='Tempo de almoço encerrado';
       $('mStatus').innerHTML='<span class="dot"></span>Concluído';
-      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){ring();notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts))}keepAlive(false)}
+      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts));ring()}keepAlive(false)}
       fl[r.id+'w']=1;
     }else{
       var w=left<=300000;
@@ -476,7 +476,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')pv(false)});
 $('testNotif').onclick=function(){
   function go(){
     if(Notification.permission!=='granted'){toast('Permissão de notificação negada');return}
-    keepAlive(true);toast('Desligue a tela: aviso em 15 segundos');
+    keepAlive(true);notify('Teste em andamento','Alarme em 15 segundos — desligue a tela');toast('Desligue a tela: aviso em 15 segundos');
     setTimeout(function(){notify('Teste do Ponto','Se você viu isso com a tela desligada, funcionou!');ring();vib([400,150,400])},15000);
   }
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(go);else go();
