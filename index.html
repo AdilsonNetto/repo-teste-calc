@@ -169,7 +169,7 @@ footer b{display:block;color:var(--pri);font-size:14px;margin-bottom:2px}
     <section class="card rise" style="--i:2">
       <div class="lbl">Registro rápido</div>
       <button class="btn main" id="agora" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Bater Saída Agora</button>
-      <p class="hint sm">O app apita e manda notificação quando faltarem 5 minutos e na hora do retorno, mesmo com a tela desligada. Não feche o app dos recentes e deixe o volume ligado.</p>
+      <button class="btn" id="testNotif" type="button" style="margin-top:10px;background:#65B32E">🔔 Testar notificação (tela desligada)</button><p class="hint sm">O app apita e manda notificação quando faltarem 5 minutos e na hora do retorno, mesmo com a tela desligada. Não feche o app dos recentes e deixe o volume ligado.</p>
     </section>
 
     <section class="card rise" style="--i:3">
@@ -404,17 +404,24 @@ function notify(titulo,corpo){
   }catch(e){}
 }
 function askNotify(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
-/* áudio silencioso contínuo: impede o Android de congelar o app em 2º plano/tela desligada */
-var keepOsc=null,keepGain=null;
+/* áudio silencioso em loop (elemento de áudio de verdade): impede o Android de congelar o app */
+var keepAudio=null;
+function silentWav(){
+  var sr=8000,n=sr,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  function ws(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  for(var i=0;i<n;i++)v.setInt16(44+i*2,Math.round(Math.sin(i/sr*2*Math.PI*30)*30),true);
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
 function keepAlive(on){
   try{
     if(on){
-      var c=ac();if(!c||keepOsc)return;
-      keepOsc=c.createOscillator();keepGain=c.createGain();
-      keepOsc.frequency.value=30;keepGain.gain.value=0.0001;
-      keepOsc.connect(keepGain);keepGain.connect(c.destination);keepOsc.start();
+      if(!keepAudio){keepAudio=new Audio(silentWav());keepAudio.loop=true;keepAudio.volume=0.01}
+      var pr=keepAudio.play();if(pr)pr.catch(function(){});
       if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'Calculadora de Ponto',artist:'Almoço em andamento — alarme ativo'});navigator.mediaSession.playbackState='playing'}
-    }else if(keepOsc){keepOsc.stop();keepOsc.disconnect();keepGain.disconnect();keepOsc=null;keepGain=null;
+    }else if(keepAudio){keepAudio.pause();
       if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';}
   }catch(e){}
 }
@@ -446,6 +453,15 @@ $('pvClose').onclick=function(){pv(false)};
 PV.addEventListener('click',function(e){if(e.target===PV)pv(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')pv(false)});
 
+/* ---------- TESTE DE NOTIFICAÇÃO ---------- */
+$('testNotif').onclick=function(){
+  function go(){
+    if(Notification.permission!=='granted'){toast('Permissão de notificação negada');return}
+    keepAlive(true);toast('Desligue a tela: aviso em 15 segundos');
+    setTimeout(function(){notify('Teste do Ponto','Se você viu isso com a tela desligada, funcionou!');S.warn();vib([400,150,400])},15000);
+  }
+  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(go);else go();
+};
 /* ---------- INÍCIO ---------- */
 setNow();list();tick();
 setInterval(tick,1000);
