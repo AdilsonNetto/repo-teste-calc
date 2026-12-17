@@ -169,7 +169,7 @@ footer b{display:block;color:var(--pri);font-size:14px;margin-bottom:2px}
     <section class="card rise" style="--i:2">
       <div class="lbl">Registro rápido</div>
       <button class="btn main" id="agora" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Bater Saída Agora</button>
-      <p class="hint sm">O app apita sozinho quando faltarem 5 minutos e na hora do retorno. Deixe esta tela aberta e o volume ligado.</p>
+      <p class="hint sm">O app apita e manda notificação quando faltarem 5 minutos e na hora do retorno, mesmo com a tela desligada. Não feche o app dos recentes e deixe o volume ligado.</p>
     </section>
 
     <section class="card rise" style="--i:3">
@@ -204,9 +204,9 @@ footer b{display:block;color:var(--pri);font-size:14px;margin-bottom:2px}
     <ul><li>Os horários de saída e retorno que você registra.</li><li>Sua preferência de som (ligado ou desligado).</li></ul>
     <p>Tudo fica guardado apenas no armazenamento local deste aparelho. O uso é individual: cada pessoa, no seu celular, vê somente os próprios registros. Ninguém consegue ver ou alterar o ponto de outra pessoa.</p>
     <h3>4. Permissões</h3>
-    <p>O aplicativo não pede nenhuma permissão: não acessa localização, câmera, microfone, contatos, fotos, arquivos nem notificações. Som e vibração funcionam sem permissão, e ele tenta manter a tela ligada durante o almoço para o alerta tocar.</p>
+    <p>O aplicativo não pede nenhuma permissão: não acessa localização, câmera, microfone, contatos, fotos nem arquivos. Ele pede permissão de notificação só para avisar faltando 5 minutos e na hora do retorno, mesmo com a tela desligada.</p>
     <h3>5. Avisos sonoros</h3>
-    <p>O aplicativo apita faltando 5 minutos para o retorno e na hora de bater o ponto. Ele pode ficar em segundo plano, mas não feche o aplicativo da aba de aplicativos recentes durante o almoço, senão o alarme não toca. Deixe também o volume de mídia do celular alto.</p>
+    <p>O aplicativo apita faltando 5 minutos para o retorno e na hora de bater o ponto. Ele pode ficar em segundo plano e com a tela desligada: durante o almoço ele mantém um áudio silencioso e uma notificação fixa para o celular não congelar o aplicativo. Não feche o aplicativo da aba de aplicativos recentes durante o almoço, senão o alarme não toca. Deixe também o volume de mídia do celular alto.</p>
     <h3>6. Seus direitos (LGPD – Lei 13.709/2018)</h3>
     <p>Você pode ver seus registros a qualquer momento no histórico, excluir um registro pela lixeira, apagar tudo em “Limpar histórico”, limpar os dados do site nas configurações do navegador ou desinstalar o aplicativo, o que apaga os dados guardados nele.</p>
     <h3>7. Quem usa o mesmo aparelho</h3>
@@ -276,7 +276,7 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');c
 function add(ts){
   var id=Date.now()+'-'+Math.random().toString(36).slice(2,6);
   recs.push({id:id,ts:ts});newId=id;save();list();tick();
-  S.ok();vib([40,40,80]);toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
+  askNotify();keepAlive(true);S.ok();vib([40,40,80]);toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
 }
 $('agora').onclick=function(){var d=new Date();d.setSeconds(0,0);add(d.getTime())};
 
@@ -341,14 +341,14 @@ function tick(){
     if(left<=0){
       H.classList.add('done');$('count').textContent='Tempo de almoço encerrado';
       $('mStatus').innerHTML='<span class="dot"></span>Concluído';
-      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first){ring()}}
+      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){ring();notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts))}keepAlive(false)}
       fl[r.id+'w']=1;
     }else{
       var w=left<=300000;
       if(w)H.classList.add('warn');
       $('count').textContent='Faltam '+fmtCount(left);
       $('mStatus').innerHTML='<span class="dot"></span>'+(w?'Quase lá':'Em almoço');
-      if(w&&!fl[r.id+'w']){fl[r.id+'w']=1;if(!first){S.warn();vib([400,150,400,150,600])}}
+      if(w&&!fl[r.id+'w']){fl[r.id+'w']=1;if(!first){S.warn();vib([400,150,400,150,600]);notify('Faltam 5 minutos','Prepare-se: retorno do almoço às '+retTxt(r.ts))}}
     }
   }
   if(txt!==lastRet){
@@ -356,7 +356,7 @@ function tick(){
     R.innerHTML=p[0]+(p[1]?'<small>'+p.slice(1).join(' ')+'</small>':'');
     R.classList.remove('pop');void R.offsetWidth;R.classList.add('pop');
   }
-  first=false;keepAwake(!!r&&r.ts+MS>now);
+  first=false;keepAwake(!!r&&r.ts+MS>now);if(r&&r.ts+MS>now)keepAlive(true);
   var s=recs.map(function(x){return x.id+(x.ts+MS>now?1:0)}).join();
   if(s!==sig)list();
 }
@@ -394,6 +394,30 @@ document.addEventListener('pointerdown',function(e){
   b.appendChild(s);setTimeout(function(){s.remove()},600);
 });
 
+/* ---------- NOTIFICAÇÃO + MANTER VIVO EM 2º PLANO ---------- */
+function notify(titulo,corpo){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted')return;
+    var opts={body:corpo,icon:'icons/logo4.svg',badge:'icons/logo4.svg',tag:'ponto-almoco',renotify:true,requireInteraction:true,vibrate:[600,200,600,200,1000],silent:false};
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification(titulo,opts)}).catch(function(){try{new Notification(titulo,opts)}catch(e){}})}
+    else{try{new Notification(titulo,opts)}catch(e){}}
+  }catch(e){}
+}
+function askNotify(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+/* áudio silencioso contínuo: impede o Android de congelar o app em 2º plano/tela desligada */
+var keepOsc=null,keepGain=null;
+function keepAlive(on){
+  try{
+    if(on){
+      var c=ac();if(!c||keepOsc)return;
+      keepOsc=c.createOscillator();keepGain=c.createGain();
+      keepOsc.frequency.value=30;keepGain.gain.value=0.0001;
+      keepOsc.connect(keepGain);keepGain.connect(c.destination);keepOsc.start();
+      if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'Calculadora de Ponto',artist:'Almoço em andamento — alarme ativo'});navigator.mediaSession.playbackState='playing'}
+    }else if(keepOsc){keepOsc.stop();keepOsc.disconnect();keepGain.disconnect();keepOsc=null;keepGain=null;
+      if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';}
+  }catch(e){}
+}
 /* ---------- APITO AUTOMÁTICO ---------- */
 try{localStorage.removeItem(LKEY)}catch(e){}
 var ringT=null;
