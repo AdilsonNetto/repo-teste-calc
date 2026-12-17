@@ -456,7 +456,7 @@ $('testNotif').onclick=function(){
   function go(){
     if(Notification.permission!=='granted'){toast('Permissão de notificação negada');return}
     keepAlive(true);toast('Desligue a tela: aviso em 15 segundos');
-    setTimeout(function(){notify('Teste do Ponto','Se você viu isso com a tela desligada, funcionou!');S.warn();vib([400,150,400])},15000);
+    setTimeout(function(){notify('Teste do Ponto','Se você viu isso com a tela desligada, funcionou!');ring();vib([400,150,400])},15000);
   }
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(go);else go();
 };
