@@ -179,6 +179,15 @@ footer b{display:block;color:var(--pri);font-size:14px;margin-bottom:2px}
       <button class="btn" id="calc" type="button">Calcular e Salvar</button>
     </section>
 
+    <section class="card rise" style="--i:4">
+      <div class="lbl">Alertas e lembrete</div>
+      <p class="hint" id="permInfo">Verificando permissões…</p>
+      <button class="btn" id="icsBtn" type="button" style="background:#65B32E">📅 Criar lembrete no calendário (alarme do celular)</button>
+      <button class="btn" id="testNotif2" type="button" style="margin-top:10px">🔔 Testar notificação</button>
+      <p class="hint sm">O lembrete do calendário toca mesmo com o app fechado e a tela desligada, porque quem avisa é o próprio celular. Recomendado ativar ao sair pro almoço.</p>
+      <label class="hint" style="display:block"><input type="checkbox" id="optNotif" checked> Notificações</label>
+      <label class="hint" style="display:block"><input type="checkbox" id="optVib" checked> Vibração</label>
+    </section>
     <section class="card rise" style="--i:5">
       <div class="hh"><span class="lbl">Histórico</span><button id="clear" type="button">Limpar histórico</button></div>
       <div id="list"></div>
@@ -231,7 +240,7 @@ var p2=function(n){return String(n).padStart(2,'0')};
 var dkey=function(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 var hm=function(d){return p2(d.getHours())+':'+p2(d.getMinutes())};
 var dfmt=function(d){return DIAS[d.getDay()]+', '+p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()};
-var vib=function(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+var vib=function(p){try{if(localStorage.getItem('ponto_opt_vib')==='0')return;navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 
 /* ---------- SOM ---------- */
 var AC=null,soundOn=true;
@@ -276,7 +285,7 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');c
 function add(ts){
   var id=Date.now()+'-'+Math.random().toString(36).slice(2,6);
   recs.push({id:id,ts:ts});newId=id;save();list();tick();
-  askNotify();keepAlive(true);setTimeout(function(){notify('Almoço em andamento','Retorno às '+retTxt(ts)+' — alarme ativo, pode desligar a tela')},800);S.ok();vib([40,40,80]);toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
+  askNotify();setTimeout(function(){notify('Almoço em andamento','Retorno às '+retTxt(ts)+' — alarme ativo, pode desligar a tela')},800);S.ok();vib([40,40,80]);tryTrigger(ts+MS-300000,'Faltam 5 minutos','Retorno do almoço às '+retTxt(ts));tryTrigger(ts+MS,'Hora de bater o ponto!','Seu almoço de 1h24 acabou.');toast('Saída '+hm(new Date(ts))+' • Retorno '+retTxt(ts).split(' ')[0]);
 }
 $('agora').onclick=function(){var d=new Date();d.setSeconds(0,0);add(d.getTime())};
 
@@ -341,7 +350,7 @@ function tick(){
     if(left<=0){
       H.classList.add('done');$('count').textContent='Tempo de almoço encerrado';
       $('mStatus').innerHTML='<span class="dot"></span>Concluído';
-      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts));ring()}keepAlive(false)}
+      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts));ring()}
       fl[r.id+'w']=1;
     }else{
       var w=left<=300000;
@@ -356,7 +365,7 @@ function tick(){
     R.innerHTML=p[0]+(p[1]?'<small>'+p.slice(1).join(' ')+'</small>':'');
     R.classList.remove('pop');void R.offsetWidth;R.classList.add('pop');
   }
-  first=false;keepAwake(!!r&&r.ts+MS>now);if(r&&r.ts+MS>now)keepAlive(true);
+  first=false;keepAwake(!!r&&r.ts+MS>now);
   var s=recs.map(function(x){return x.id+(x.ts+MS>now?1:0)}).join();
   if(s!==sig)list();
 }
@@ -396,7 +405,7 @@ document.addEventListener('pointerdown',function(e){
 
 /* ---------- NOTIFICAÇÃO + MANTER VIVO EM 2º PLANO ---------- */
 function notify(titulo,corpo){
-  try{
+  try{if(localStorage.getItem('ponto_opt_notif')==='0')return;
     if(!('Notification' in window)||Notification.permission!=='granted')return;
     var opts={body:corpo,icon:'icons/logo-teste.svg',badge:'icons/logo-teste.svg',tag:'ponto-almoco',renotify:true,requireInteraction:true,vibrate:[600,200,600,200,1000],silent:false};
     if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification(titulo,opts)}).catch(function(){try{new Notification(titulo,opts)}catch(e){}})}
@@ -476,11 +485,51 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')pv(false)});
 $('testNotif').onclick=function(){
   function go(){
     if(Notification.permission!=='granted'){toast('Permissão de notificação negada');return}
-    keepAlive(true);notify('Teste em andamento','Alarme em 15 segundos — desligue a tela');toast('Desligue a tela: aviso em 15 segundos');
+    notify('Teste em andamento','Alarme em 15 segundos — desligue a tela');toast('Desligue a tela: aviso em 15 segundos');
     setTimeout(function(){notify('Teste do Ponto','Se você viu isso com a tela desligada, funcionou!');ring();vib([400,150,400])},15000);
   }
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(go);else go();
 };
+/* ---------- CONFIGURAÇÕES / LEMBRETE ---------- */
+function permInfo(){
+  var el=$('permInfo');if(!el)return;
+  var sup=('Notification' in window)?Notification.permission:'sem suporte';
+  var trig=('TimestampTrigger' in window)?'agendamento nativo disponível':'agendamento nativo não suportado neste navegador — use o lembrete do calendário';
+  el.textContent='Permissão de notificação: '+sup+'. '+trig+'.';
+}
+$('optNotif').checked=localStorage.getItem('ponto_opt_notif')!=='0';
+$('optVib').checked=localStorage.getItem('ponto_opt_vib')!=='0';
+$('optNotif').onchange=function(){localStorage.setItem('ponto_opt_notif',this.checked?'1':'0');if(this.checked)askNotify();setTimeout(permInfo,600)};
+$('optVib').onchange=function(){localStorage.setItem('ponto_opt_vib',this.checked?'1':'0')};
+$('testNotif2').onclick=function(){$('testNotif').click()};
+function icsDate(d){return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00'}
+$('icsBtn').onclick=function(){
+  var r=current(Date.now());
+  if(!r){toast('Registre a saída primeiro');return}
+  var ret=new Date(r.ts+MS),warn=new Date(r.ts+MS-300000);
+  var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ponto//PT-BR','BEGIN:VEVENT',
+   'UID:ponto-'+r.id+'@adilsonnetto.github.io','DTSTAMP:'+icsDate(new Date()),
+   'DTSTART:'+icsDate(ret),'DTEND:'+icsDate(new Date(ret.getTime()+60000)),
+   'SUMMARY:⏰ Hora de bater o ponto!','DESCRIPTION:Retorno do almoço (1h24). Saída: '+hm(new Date(r.ts)),
+   'BEGIN:VALARM','TRIGGER:-PT5M','ACTION:DISPLAY','DESCRIPTION:Faltam 5 minutos para o retorno','END:VALARM',
+   'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Hora de bater o ponto!','END:VALARM',
+   'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  a.download='lembrete-ponto-'+hm(ret).replace(':','')+'.ics';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('Abra o arquivo e salve no calendário');
+};
+/* tenta agendamento nativo (Notification Triggers) quando existir */
+function tryTrigger(ts,titulo,corpo){
+  try{
+    if(!('TimestampTrigger' in window)||Notification.permission!=='granted')return false;
+    navigator.serviceWorker.ready.then(function(reg){
+      reg.showNotification(titulo,{body:corpo,icon:'icons/logo-teste.svg',tag:'ponto-'+ts,showTrigger:new TimestampTrigger(ts),requireInteraction:true,vibrate:[600,200,600]});
+    });return true;
+  }catch(e){return false}
+}
+permInfo();
 /* ---------- INÍCIO ---------- */
 setNow();list();tick();
 setInterval(tick,1000);
