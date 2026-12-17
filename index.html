@@ -459,7 +459,7 @@ function ring(){
     var pr=keepAudio.play();if(pr)pr.catch(function(){S.done()});
     if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'Hora de bater o ponto!',artist:'Calculadora de Ponto'});navigator.mediaSession.playbackState='playing'}
   }catch(e){S.done()}
-  vib([600,200,600,200,1000,200,600,200,600,200,1000,200,600,200,600,200,1000]);
+  vib(Array(38).fill([600,200]).flat());
   setTimeout(function(){if(ringing)stopRing()},60000);
 }
 document.addEventListener('pointerdown',stopRing);
