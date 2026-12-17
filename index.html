@@ -350,7 +350,7 @@ function tick(){
     if(left<=0){
       H.classList.add('done');$('count').textContent='Tempo de almoço encerrado';
       $('mStatus').innerHTML='<span class="dot"></span>Concluído';
-      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts));ring()}
+      if(!fl[r.id+'d']){fl[r.id+'d']=1;if(!first||left>-600000){notify('Hora de bater o ponto!','Seu almoço de 1h24 acabou. Retorno: '+retTxt(r.ts));ring()}}
       fl[r.id+'w']=1;
     }else{
       var w=left<=300000;
